@@ -166,9 +166,9 @@ input[type=range]{width:100%;accent-color:var(--berry)}
       <input type="tel" id="reply" placeholder="07700 900123" autocomplete="tel">
     </label>
     <label>Your Messenger, for replies (optional)
-      <input type="text" id="messenger" placeholder="Your Facebook profile link or username" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <input type="text" id="messenger" placeholder="Facebook username or ID number" autocomplete="off" autocapitalize="off" spellcheck="false">
     </label>
-    <p class="help" id="msgrHelp">Adds a Messenger reply button to the card. On Facebook, open your profile, tap ⋯ then Copy link, and paste it here.</p>
+    <p class="help" id="msgrHelp">Adds a Messenger reply button to the card. Use your Facebook username (e.g. james.wilson.79) or ID number, not a facebook.com/share/ link.</p>
     <div class="row">
       <button class="btn primary" id="saveCard" type="button">Save card</button>
       <button class="btn ghost" id="previewCard" type="button">Preview card</button>
@@ -410,7 +410,8 @@ input[type=range]{width:100%;accent-color:var(--berry)}
   async function save(){
     const family = $("family").value.trim();
     if (!family) { say("cardStatus", "Add who it's signed from, " + OCC[occ].signed + ".", true); $("family").focus(); return; }
-    if ($("messenger").value.trim() && !msgrUser($("messenger").value)) { say("cardStatus", "That Messenger link doesn't look right. Paste your Facebook profile link, or leave it empty.", true); $("messenger").focus(); return; }
+    if (/facebook\.com\/share\//i.test($("messenger").value)) { say("cardStatus", "Facebook \u201cshare\u201d links can't open Messenger. Put your Facebook username or ID number here instead (ask Claude to look it up from the share link).", true); $("messenger").focus(); return; }
+    if ($("messenger").value.trim() && !msgrUser($("messenger").value)) { say("cardStatus", "That Messenger link doesn't look right. Paste your Facebook username or profile link, or leave it empty.", true); $("messenger").focus(); return; }
     if (needsPhoto() && !crop && !(card && card.photo_url)) { say("cardStatus", "Choose a photo first.", true); return; }
     $("saveCard").disabled = true; say("cardStatus", "Saving…");
     try {
