@@ -165,6 +165,10 @@ input[type=range]{width:100%;accent-color:var(--berry)}
     <label>Your mobile, for replies (optional)
       <input type="tel" id="reply" placeholder="07700 900123" autocomplete="tel">
     </label>
+    <label>Your Messenger, for replies (optional)
+      <input type="text" id="messenger" placeholder="Your Facebook profile link or username" autocomplete="off" autocapitalize="off" spellcheck="false">
+    </label>
+    <p class="help" id="msgrHelp">Adds a Messenger reply button to the card. On Facebook, open your profile, tap ⋯ then Copy link, and paste it here.</p>
     <div class="row">
       <button class="btn primary" id="saveCard" type="button">Save card</button>
       <button class="btn ghost" id="previewCard" type="button">Preview card</button>
@@ -278,6 +282,7 @@ input[type=range]{width:100%;accent-color:var(--berry)}
     $("msg").value = c ? c.msg : OCC[occ].msg;
     $("family").value = c ? c.family : "";
     $("signoff").value = c && c.signoff ? c.signoff : "With love from";
+    $("messenger").value = c && c.messenger ? c.messenger : "";
     $("reply").value = c && c.reply ? "0" + c.reply.replace(/^44/, "") : "";
     if (c) $("pickCard").value = c.id;
     setCropUI(false);
@@ -294,6 +299,8 @@ input[type=range]{width:100%;accent-color:var(--berry)}
   $("newCard").addEventListener("click", () => { showCard(null); $("pickWrap").hidden = true; say("cardStatus", needsPhoto() ? "New card: add a photo and wording, then Save card." : "New card: check the wording, then Save card."); scrollTo({ top: 0, behavior: "smooth" }); });
   ["greeting", "msg", "family"].forEach(id => $(id).addEventListener("input", updatePreview));
 
+  const msgrUser = v => { let u = String(v || "").trim().replace(/^https?:\/\/(www\.|m\.|web\.)?(facebook\.com|m\.me|messenger\.com\/t)\//i, "").replace(/[?#].*$/, "").replace(/\/+$/, "");
+    if (/^profile\.php/i.test(String(v))) u = (String(v).match(/id=(\d+)/) || [])[1] || ""; return /^[A-Za-z0-9.]{3,60}$/.test(u) ? u : ""; };
   function phone(v){ let d = (v || "").replace(/\D/g, ""); if (d.startsWith("0")) d = "44" + d.slice(1); return d; }
   function updatePreview(){ /* the preview is built when it opens */ }
   function previewUrl(){
@@ -302,11 +309,13 @@ input[type=range]{width:100%;accent-color:var(--berry)}
       const g = $("greeting").value.trim(); if (g && !/^(happy birthday|penblwydd hapus)$/i.test(g)) q.set("greeting", g);
       if ($("msg").value.trim()) q.set("msg", $("msg").value.trim());
       q.set("signoff", $("signoff").value.trim() || "With love from");
+      if (msgrUser($("messenger").value)) q.set("messenger", msgrUser($("messenger").value));
       if (phone($("reply").value)) q.set("reply", phone($("reply").value));
       return cardUrl() + "?" + q.toString();
     }
     const q = new URLSearchParams({ to: "Your name here", family: $("family").value || "Your family", greeting: $("greeting").value || "Merry Christmas", msg: $("msg").value, signoff: $("signoff").value.trim() || "With love from" });
     if (phone($("reply").value)) q.set("reply", phone($("reply").value));
+    if (msgrUser($("messenger").value)) q.set("messenger", msgrUser($("messenger").value));
     if (crop) q.set("local", "1"); else if (card && card.photo_url) q.set("photo", card.photo_url);
     return cardUrl() + "?" + q.toString();
   }
@@ -401,10 +410,11 @@ input[type=range]{width:100%;accent-color:var(--berry)}
   async function save(){
     const family = $("family").value.trim();
     if (!family) { say("cardStatus", "Add who it's signed from, " + OCC[occ].signed + ".", true); $("family").focus(); return; }
+    if ($("messenger").value.trim() && !msgrUser($("messenger").value)) { say("cardStatus", "That Messenger link doesn't look right. Paste your Facebook profile link, or leave it empty.", true); $("messenger").focus(); return; }
     if (needsPhoto() && !crop && !(card && card.photo_url)) { say("cardStatus", "Choose a photo first.", true); return; }
     $("saveCard").disabled = true; say("cardStatus", "Saving…");
     try {
-      const row = { family, greeting: $("greeting").value.trim() || OCC[occ].greet, msg: $("msg").value.trim(), signoff: $("signoff").value.trim() || "With love from", reply: phone($("reply").value) };
+      const row = { family, greeting: $("greeting").value.trim() || OCC[occ].greet, msg: $("msg").value.trim(), signoff: $("signoff").value.trim() || "With love from", reply: phone($("reply").value), messenger: msgrUser($("messenger").value) };
       if (!card) { const { data, error } = await sb.from("xmas_cards").insert({ ...row, occasion: occ }).select().single(); if (error) throw error; card = data; }
       if (crop && needsPhoto()) {
         say("cardStatus", "Uploading photo…");

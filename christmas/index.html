@@ -229,7 +229,8 @@ canvas.snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-
 </main>
 
 <div class="actions" id="actions">
-  <a class="btn primary" id="replyBtn" href="#" target="_blank" rel="noopener">Send a reply</a>
+  <a class="btn primary" id="replyBtn" href="#" target="_blank" rel="noopener" data-label="Send a reply">Send a reply</a>
+  <a class="btn" id="msgrBtn" href="#" target="_blank" rel="noopener" hidden data-wa="Reply on WhatsApp">Reply on Messenger</a>
   <a class="btn" id="linkBtn" href="#" target="_blank" rel="noopener" hidden>Visit us</a>
   <button class="again" id="again" type="button">Open it again</button>
 </div>
@@ -287,6 +288,16 @@ canvas.snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-
   const replyText = `Thank you for the lovely Christmas card! Merry Christmas to ${sender === "you" ? "you" : sender} too`;
   const replyNum = get("reply").replace(/\D/g, "");
   $("replyBtn").href = "https://wa.me/" + replyNum + "?text=" + encodeURIComponent(replyText);
+  // Messenger replies: m.me opens a chat with the sender; Messenger can't pre-fill text, so tapping copies the thank-you first
+  const msgrUser = v => { let u = String(v || "").trim().replace(/^https?:\/\/(www\.|m\.|web\.)?(facebook\.com|m\.me|messenger\.com\/t)\//i, "").replace(/[?#].*$/, "").replace(/\/+$/, "");
+    if (/^profile\.php/i.test(String(v))) u = (String(v).match(/id=(\d+)/) || [])[1] || ""; return /^[A-Za-z0-9.]{3,60}$/.test(u) ? u : ""; };
+  let msgrText = "";
+  function setMessenger(user, text){ const u = msgrUser(user), b = $("msgrBtn"); msgrText = text;
+    b.dataset.on = u ? "1" : ""; if (u) b.href = "https://m.me/" + u; b.hidden = !u || b.dataset.wait === "1";
+    $("replyBtn").textContent = u ? b.dataset.wa : $("replyBtn").dataset.label; }
+  $("msgrBtn").addEventListener("click", () => { const b = $("msgrBtn"); try { navigator.clipboard.writeText(msgrText).then(() => {
+      const t = b.textContent; b.textContent = "Message copied: paste it in Messenger"; setTimeout(() => b.textContent = t, 4000); }).catch(() => {}); } catch {} });
+  setMessenger(get("messenger"), replyText);
   if (/^https:\/\//.test(get("link"))) { $("linkBtn").href = get("link"); $("linkBtn").textContent = get("linkText") || "Visit us"; $("linkBtn").hidden = false; }
   card0.setAttribute("aria-label", `Christmas card: ${card0.querySelector('[data-f="greeting"]').textContent}, ${card0.querySelector('[data-f="signoff"]').textContent.toLowerCase()} ${card0.querySelector('[data-f="family"]').textContent}`);
 
@@ -316,7 +327,9 @@ canvas.snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-
     if (d.msg) setF("msg", d.msg);
     if (d.signoff) setF("signoff", d.signoff);
     if (/^https:\/\//.test(d.photo || "")) rootStyle.setProperty("--photo", `url("${d.photo.replace(/["\\]/g, "")}")`);
-    $("replyBtn").href = "https://wa.me/" + (d.reply || "").replace(/\D/g, "") + "?text=" + encodeURIComponent(`Thank you for the lovely Christmas card! Merry Christmas to ${d.family || "you"} too`);
+    const rt = `Thank you for the lovely Christmas card! Merry Christmas to ${d.family || "you"} too`;
+    $("replyBtn").href = "https://wa.me/" + (d.reply || "").replace(/\D/g, "") + "?text=" + encodeURIComponent(rt);
+    setMessenger(d.messenger, rt);
     card.setAttribute("aria-label", `Christmas card: ${card.querySelector('[data-f="greeting"]').textContent}, ${card.querySelector('[data-f="signoff"]').textContent.toLowerCase()} ${card.querySelector('[data-f="family"]').textContent}`);
     fitCard();
   }

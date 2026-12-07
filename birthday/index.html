@@ -239,7 +239,8 @@ canvas.confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:non
 <div class="actions" id="actions">
   <div class="wish" id="wish">Make a wish&hellip;</div>
   <button class="btn primary" id="blowBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 9h11a3 3 0 1 0-3-3M3 13h15a3 3 0 1 1-3 3M3 17h7"/></svg><span>Blow out the candles</span></button>
-  <a class="btn primary" id="replyBtn" href="#" target="_blank" rel="noopener" hidden>Say thank you</a>
+  <a class="btn primary" id="replyBtn" href="#" target="_blank" rel="noopener" hidden data-label="Say thank you">Say thank you</a>
+  <a class="btn" id="msgrBtn" href="#" target="_blank" rel="noopener" hidden data-wait="1" data-wa="Thank you on WhatsApp">Thank you on Messenger</a>
   <div class="small" id="blowHint">or tap the flames</div>
   <div class="row" id="doneRow" hidden>
     <button class="again" id="relight" type="button">Light them again</button>
@@ -285,6 +286,16 @@ canvas.confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:non
   $("pmYear").textContent = new Date().getFullYear();
   const thanks = `Thank you for the birthday card${from ? ", " + from : ""}! Candles out and wish made 🎂`;
   $("replyBtn").href = "https://wa.me/" + get("reply").replace(/\D/g, "") + "?text=" + encodeURIComponent(thanks);
+  // Messenger replies: m.me opens a chat with the sender; Messenger can't pre-fill text, so tapping copies the thank-you first
+  const msgrUser = v => { let u = String(v || "").trim().replace(/^https?:\/\/(www\.|m\.|web\.)?(facebook\.com|m\.me|messenger\.com\/t)\//i, "").replace(/[?#].*$/, "").replace(/\/+$/, "");
+    if (/^profile\.php/i.test(String(v))) u = (String(v).match(/id=(\d+)/) || [])[1] || ""; return /^[A-Za-z0-9.]{3,60}$/.test(u) ? u : ""; };
+  let msgrText = "";
+  function setMessenger(user, text){ const u = msgrUser(user), b = $("msgrBtn"); msgrText = text;
+    b.dataset.on = u ? "1" : ""; if (u) b.href = "https://m.me/" + u; b.hidden = !u || b.dataset.wait === "1";
+    $("replyBtn").textContent = u ? b.dataset.wa : $("replyBtn").dataset.label; }
+  $("msgrBtn").addEventListener("click", () => { const b = $("msgrBtn"); try { navigator.clipboard.writeText(msgrText).then(() => {
+      const t = b.textContent; b.textContent = "Message copied: paste it in Messenger"; setTimeout(() => b.textContent = t, 4000); }).catch(() => {}); } catch {} });
+  setMessenger(get("messenger"), thanks);
 
   // the card lives inside the envelope until it's pulled out
   const cardIn = $("cardIn");
@@ -326,6 +337,7 @@ canvas.confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:non
         if (d.signoff) setF("signoff", d.signoff);
         const thanks = `Thank you for the birthday card${from ? ", " + from : ""}! Candles out and wish made 🎂`;
         $("replyBtn").href = "https://wa.me/" + (d.reply || "").replace(/\D/g, "") + "?text=" + encodeURIComponent(thanks);
+        setMessenger(d.messenger, thanks);
         card.setAttribute("aria-label", `Birthday card: ${card.querySelector('[data-f="greeting"]').textContent}, ${card.querySelector('[data-f="signoff"]').textContent.toLowerCase()} ${card.querySelector('[data-f="family"]').textContent}. A cake with five lit candles.`);
         fitCard(); document.body.classList.remove("loading");
       })
@@ -433,6 +445,7 @@ canvas.confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:non
     show("blowBtn", phase === "wish" || phase === "listening" || phase === "asking");
     show("blowHint", phase !== "done");
     show("replyBtn", phase === "done");
+    $("msgrBtn").dataset.wait = phase === "done" ? "" : "1"; show("msgrBtn", phase === "done" && $("msgrBtn").dataset.on === "1");
     show("doneRow", phase === "done");
     $("blowBtn").lastElementChild.textContent = { wish: "Blow out the candles", asking: "Allow the microphone…", listening: "Blow!" }[phase] || "";
     $("wish").textContent = phase === "done" ? "Wish made! Happy birthday 🎉" : "Make a wish…";
