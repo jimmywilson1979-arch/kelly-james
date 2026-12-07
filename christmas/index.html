@@ -243,7 +243,7 @@ canvas.snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-
     <div class="cf script greet" data-f="greeting">Merry Christmas</div>
     <div class="cf msg" data-f="msg">Wishing you a magical Christmas<br>and a happy, healthy new year</div>
     <svg class="cf star" viewBox="0 0 60 12" aria-hidden="true"><path d="M0 6 H22 M38 6 H60" stroke="#D4A645" stroke-width=".8"/><path d="M30 1 l1.4 3.1 3.4.4 -2.5 2.3 .7 3.4 -3-1.7 -3 1.7 .7-3.4 -2.5-2.3 3.4-.4z" fill="#D4A645"/></svg>
-    <div class="cf lovefrom">With love from</div>
+    <div class="cf lovefrom" data-f="signoff">With love from</div>
     <div class="cf script family" data-f="family">The Pritchard Family</div>
     <svg class="cf-corner l" viewBox="0 0 40 40" aria-hidden="true"><path d="M4 36 V22 Q4 6 20 4 M4 36 H18 Q34 34 36 18" fill="none" stroke="#D4A645" stroke-width="1.1"/><path d="M10 30 q6 -2 8 -8 q-6 2 -8 8 Z" fill="#2F5A3A"/><circle cx="9" cy="31" r="2" fill="#B8202F"/></svg><svg class="cf-corner r" viewBox="0 0 40 40" aria-hidden="true"><path d="M4 36 V22 Q4 6 20 4 M4 36 H18 Q34 34 36 18" fill="none" stroke="#D4A645" stroke-width="1.1"/><path d="M10 30 q6 -2 8 -8 q-6 2 -8 8 Z" fill="#2F5A3A"/><circle cx="9" cy="31" r="2" fill="#B8202F"/></svg>
   </div>
@@ -273,6 +273,7 @@ canvas.snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-
   if (family) card0.querySelector('[data-f="family"]').textContent = family;
   if (get("greeting")) card0.querySelector('[data-f="greeting"]').textContent = get("greeting");
   if (get("msg")) card0.querySelector('[data-f="msg"]').textContent = get("msg");
+  if (get("signoff")) card0.querySelector('[data-f="signoff"]').textContent = get("signoff").slice(0, 40);
   if (/^https:\/\//.test(get("photo"))) rootStyle.setProperty("--photo", `url("${get("photo").replace(/["\\]/g, "")}")`);
   // card maker preview (?local=1): the maker sends the photo it is still cropping, before it is uploaded
   if (get("local") === "1" && window.parent !== window) addEventListener("message", e => {
@@ -287,7 +288,7 @@ canvas.snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-
   const replyNum = get("reply").replace(/\D/g, "");
   $("replyBtn").href = "https://wa.me/" + replyNum + "?text=" + encodeURIComponent(replyText);
   if (/^https:\/\//.test(get("link"))) { $("linkBtn").href = get("link"); $("linkBtn").textContent = get("linkText") || "Visit us"; $("linkBtn").hidden = false; }
-  card0.setAttribute("aria-label", `Christmas card: ${card0.querySelector('[data-f="greeting"]').textContent}, with love from ${card0.querySelector('[data-f="family"]').textContent}`);
+  card0.setAttribute("aria-label", `Christmas card: ${card0.querySelector('[data-f="greeting"]').textContent}, ${card0.querySelector('[data-f="signoff"]').textContent.toLowerCase()} ${card0.querySelector('[data-f="family"]').textContent}`);
 
   // the card lives inside the envelope until it is pulled out
   const cardIn = $("cardIn");
@@ -302,7 +303,7 @@ canvas.snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-
     el.style.fontSize = ""; let fs = parseFloat(getComputedStyle(el).fontSize);
     const cs = getComputedStyle(el), avail = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
     while (t.offsetWidth * 1.1 > avail && fs > min) { fs -= 1; el.style.fontSize = fs + "px"; } };
-  const fitCard = () => { fitLine(card.querySelector('[data-f="greeting"]'), 15); fitLine(card.querySelector('[data-f="family"]'), 15); };
+  const fitCard = () => { fitLine(card.querySelector('[data-f="greeting"]'), 15); fitLine(card.querySelector('[data-f="family"]'), 15); fitLine(card.querySelector('[data-f="signoff"]'), 5); };
   fitCard(); (document.fonts && document.fonts.ready || Promise.resolve()).then(fitCard);
 
   // a real card:  ?c=<code>  loads that person's card from the database (and counts the open; &preview=1 doesn't)
@@ -313,9 +314,10 @@ canvas.snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-
     if (d.family) { $("fromEnv").textContent = "from " + d.family; setF("family", d.family); }
     if (d.greeting) setF("greeting", d.greeting);
     if (d.msg) setF("msg", d.msg);
+    if (d.signoff) setF("signoff", d.signoff);
     if (/^https:\/\//.test(d.photo || "")) rootStyle.setProperty("--photo", `url("${d.photo.replace(/["\\]/g, "")}")`);
     $("replyBtn").href = "https://wa.me/" + (d.reply || "").replace(/\D/g, "") + "?text=" + encodeURIComponent(`Thank you for the lovely Christmas card! Merry Christmas to ${d.family || "you"} too`);
-    card.setAttribute("aria-label", `Christmas card: ${card.querySelector('[data-f="greeting"]').textContent}, with love from ${card.querySelector('[data-f="family"]').textContent}`);
+    card.setAttribute("aria-label", `Christmas card: ${card.querySelector('[data-f="greeting"]').textContent}, ${card.querySelector('[data-f="signoff"]').textContent.toLowerCase()} ${card.querySelector('[data-f="family"]').textContent}`);
     fitCard();
   }
   const CODE = get("c").toLowerCase().replace(/[^a-z0-9]/g, "");

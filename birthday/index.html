@@ -255,7 +255,7 @@ canvas.confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:non
     <div class="cf script greet" data-f="greeting">Happy Birthday</div>
     <div class="cf msg" data-f="msg">Wishing you a brilliant birthday<br>and a fantastic year ahead</div>
     <svg class="cf star" viewBox="0 0 60 12" aria-hidden="true"><path d="M30 0.5 L31.5 4 L35.2 4.3 L32.4 6.8 L33.2 10.4 L30 8.5 L26.8 10.4 L27.6 6.8 L24.8 4.3 L28.5 4 Z" fill="#D4A645" opacity="1"/><path d="M16 4 L16.8 5.9 L18.9 6.1 L17.3 7.4 L17.8 9.4 L16 8.3 L14.2 9.4 L14.7 7.4 L13.1 6.1 L15.2 5.9 Z" fill="#D4A645" opacity="0.7"/><path d="M44 4 L44.8 5.9 L46.9 6.1 L45.3 7.4 L45.8 9.4 L44 8.3 L42.2 9.4 L42.7 7.4 L41.1 6.1 L43.2 5.9 Z" fill="#D4A645" opacity="0.7"/></svg>
-    <div class="cf lovefrom">With love from</div>
+    <div class="cf lovefrom" data-f="signoff">With love from</div>
     <div class="cf script family" data-f="family">Us</div>
     <svg class="cf-corner l" viewBox="0 0 30 30" aria-hidden="true"><circle cx="5" cy="25" r="2" fill="#E8604F"/><circle cx="12" cy="20" r="1.4" fill="#D4A645"/><circle cx="6" cy="15" r="1.2" fill="#1E6E78"/><rect x="15" y="25" width="5" height="2" rx="1" fill="#C94F7C" transform="rotate(-30 17 26)"/></svg>
     <svg class="cf-corner r" viewBox="0 0 30 30" aria-hidden="true"><circle cx="5" cy="25" r="2" fill="#1E6E78"/><circle cx="12" cy="20" r="1.4" fill="#E8604F"/><circle cx="6" cy="15" r="1.2" fill="#D4A645"/><rect x="15" y="25" width="5" height="2" rx="1" fill="#7FB7BE" transform="rotate(-30 17 26)"/></svg>
@@ -280,7 +280,8 @@ canvas.confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:non
   if (from) { $("fromEnv").textContent = "from " + from; field("family").textContent = from; }
   field("greeting").textContent = /^(|happy birthday|penblwydd hapus)$/i.test(get("greeting")) ? (get("greeting") || "Happy Birthday") + (to ? " " + to : "") : get("greeting");
   if (get("msg")) field("msg").textContent = get("msg");
-  card0.setAttribute("aria-label", `Birthday card: ${field("greeting").textContent}, with love from ${field("family").textContent}. A cake with five lit candles.`);
+  if (get("signoff")) field("signoff").textContent = get("signoff").slice(0, 40);
+  card0.setAttribute("aria-label", `Birthday card: ${field("greeting").textContent}, ${field("signoff").textContent.toLowerCase()} ${field("family").textContent}. A cake with five lit candles.`);
   $("pmYear").textContent = new Date().getFullYear();
   const thanks = `Thank you for the birthday card${from ? ", " + from : ""}! Candles out and wish made 🎂`;
   $("replyBtn").href = "https://wa.me/" + get("reply").replace(/\D/g, "") + "?text=" + encodeURIComponent(thanks);
@@ -296,7 +297,7 @@ canvas.confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:non
     el.style.fontSize = ""; let fs = parseFloat(getComputedStyle(el).fontSize);
     const cs = getComputedStyle(el), avail = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
     while (t.offsetWidth * 1.08 > avail && fs > min) { fs -= 1; el.style.fontSize = fs + "px"; } };
-  const fitCard = () => { fitLine(card.querySelector('[data-f="greeting"]'), 15); fitLine(card.querySelector('[data-f="family"]'), 15); };
+  const fitCard = () => { fitLine(card.querySelector('[data-f="greeting"]'), 15); fitLine(card.querySelector('[data-f="family"]'), 15); fitLine(card.querySelector('[data-f="signoff"]'), 5); };
   fitCard(); (document.fonts && document.fonts.ready || Promise.resolve()).then(fitCard);
   if (document.fonts) document.fonts.addEventListener("loadingdone", fitCard);
 
@@ -322,9 +323,10 @@ canvas.confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:non
         const g = (d.greeting || "").trim();
         setF("greeting", !g || /^(happy birthday|penblwydd hapus)$/i.test(g) ? (g || "Happy Birthday") + (to ? " " + to : "") : g);
         if (d.msg) setF("msg", d.msg);
+        if (d.signoff) setF("signoff", d.signoff);
         const thanks = `Thank you for the birthday card${from ? ", " + from : ""}! Candles out and wish made 🎂`;
         $("replyBtn").href = "https://wa.me/" + (d.reply || "").replace(/\D/g, "") + "?text=" + encodeURIComponent(thanks);
-        card.setAttribute("aria-label", `Birthday card: ${card.querySelector('[data-f="greeting"]').textContent}, with love from ${card.querySelector('[data-f="family"]').textContent}. A cake with five lit candles.`);
+        card.setAttribute("aria-label", `Birthday card: ${card.querySelector('[data-f="greeting"]').textContent}, ${card.querySelector('[data-f="signoff"]').textContent.toLowerCase()} ${card.querySelector('[data-f="family"]').textContent}. A cake with five lit candles.`);
         fitCard(); document.body.classList.remove("loading");
       })
       .catch(fail);
