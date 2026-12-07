@@ -1,6 +1,6 @@
 {
-  "name": "Christmas Card Maker",
-  "short_name": "Xmas Cards",
+  "name": "Card Maker",
+  "short_name": "Cards",
   "start_url": "maker.html",
   "scope": "./",
   "display": "standalone",

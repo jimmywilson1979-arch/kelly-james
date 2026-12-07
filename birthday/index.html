@@ -153,6 +153,9 @@ body{margin:0;background:
 @keyframes pulse2{0%{box-shadow:0 0 0 0 rgba(232,96,79,.7)}70%,100%{box-shadow:0 0 0 16px rgba(232,96,79,0)}}
 .row{display:flex;gap:4px;justify-content:center;flex-wrap:wrap}
 .again{background:none;border:0;color:var(--cream);opacity:.75;font:inherit;font-size:12px;letter-spacing:.18em;text-transform:uppercase;padding:12px;cursor:pointer}
+body.loading .stage,body.loading .skip{opacity:0;pointer-events:none}
+.note{position:fixed;left:0;right:0;top:50%;transform:translateY(-50%);z-index:5;text-align:center;font-family:var(--serif);font-size:20px;line-height:1.4;color:var(--cream);padding:0 max(24px,env(safe-area-inset-left,0px))}
+.note small{display:block;margin-top:10px;font-family:var(--sans);font-size:13px;letter-spacing:.06em;opacity:.75}
 .skip{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));right:calc(12px + env(safe-area-inset-right,0px));z-index:30;background:rgba(0,0,0,.25);border:1px solid rgba(245,236,220,.35);color:var(--cream);
   border-radius:999px;padding:8px 14px;font:inherit;font-size:11px;letter-spacing:.18em;text-transform:uppercase;cursor:pointer}
 canvas.confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:25}
@@ -275,7 +278,7 @@ canvas.confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:non
   const field = k => card0.querySelector(`[data-f="${k}"]`);
   if (to) { $("names").textContent = to; document.title = "A birthday card for " + to; }
   if (from) { $("fromEnv").textContent = "from " + from; field("family").textContent = from; }
-  field("greeting").textContent = get("greeting") || ("Happy Birthday" + (to ? " " + to : ""));
+  field("greeting").textContent = /^(|happy birthday|penblwydd hapus)$/i.test(get("greeting")) ? (get("greeting") || "Happy Birthday") + (to ? " " + to : "") : get("greeting");
   if (get("msg")) field("msg").textContent = get("msg");
   card0.setAttribute("aria-label", `Birthday card: ${field("greeting").textContent}, with love from ${field("family").textContent}. A cake with five lit candles.`);
   $("pmYear").textContent = new Date().getFullYear();
@@ -296,6 +299,36 @@ canvas.confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:non
   const fitCard = () => { fitLine(card.querySelector('[data-f="greeting"]'), 15); fitLine(card.querySelector('[data-f="family"]'), 15); };
   fitCard(); (document.fonts && document.fonts.ready || Promise.resolve()).then(fitCard);
   if (document.fonts) document.fonts.addEventListener("loadingdone", fitCard);
+
+  // a card from the card maker:  ?c=<code>  loads that person's card (and counts the open; &preview=1 doesn't)
+  const DB = { url: "https://egducrlyqakscixtnltv.supabase.co", key: "sb_publishable_JiweLKy9DWgTKpfESb1ieQ_iFBN8hP5" };
+  const CODE = get("c").toLowerCase().replace(/[^a-z0-9]/g, "");
+  if (CODE) {
+    document.body.classList.add("loading");
+    const fail = () => { document.body.classList.remove("loading"); $("stage").style.visibility = "hidden";
+      const n = document.createElement("div"); n.className = "note";
+      n.innerHTML = "This card link isn't working.<small>Check the whole link was copied, or ask the sender to send it again.</small>"; document.body.appendChild(n); };
+    const setF = (k, v) => { const el = card.querySelector(`[data-f="${k}"]`); el.textContent = v; el.style.fontSize = ""; };
+    fetch(DB.url + "/rest/v1/rpc/get_xmas_card", { method: "POST", headers: { apikey: DB.key, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_code: CODE, p_preview: get("preview") === "1" }) })
+      .then(r => r.ok ? r.json() : null)
+      .then(d => {
+        if (!d) return fail();
+        // a Christmas code opened on the birthday page: send it to the right card
+        if (d.occasion && d.occasion !== "birthday") return location.replace("../christmas/" + location.search);
+        const to = d.to || "", from = d.family || "";
+        if (to) { $("names").textContent = to; document.title = "A birthday card for " + to; }
+        if (from) { $("fromEnv").textContent = "from " + from; setF("family", from); }
+        const g = (d.greeting || "").trim();
+        setF("greeting", !g || /^(happy birthday|penblwydd hapus)$/i.test(g) ? (g || "Happy Birthday") + (to ? " " + to : "") : g);
+        if (d.msg) setF("msg", d.msg);
+        const thanks = `Thank you for the birthday card${from ? ", " + from : ""}! Candles out and wish made 🎂`;
+        $("replyBtn").href = "https://wa.me/" + (d.reply || "").replace(/\D/g, "") + "?text=" + encodeURIComponent(thanks);
+        card.setAttribute("aria-label", `Birthday card: ${card.querySelector('[data-f="greeting"]').textContent}, with love from ${card.querySelector('[data-f="family"]').textContent}. A cake with five lit candles.`);
+        fitCard(); document.body.classList.remove("loading");
+      })
+      .catch(fail);
+  }
 
   // ---------- sound (unlocked by the tap that opens the envelope) ----------
   let ac = null;

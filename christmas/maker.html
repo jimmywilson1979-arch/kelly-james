@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#132A20">
 <meta name="robots" content="noindex">
-<title>Christmas Card Maker</title>
+<title>Card Maker</title>
 <link rel="manifest" href="maker.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -91,13 +91,17 @@ input[type=range]{width:100%;accent-color:var(--berry)}
 .btn.del.armed{background:var(--berry);color:#fff;border-color:var(--berry)}
 .empty{font-size:14px;color:var(--ink-soft);margin:0}
 .summary{font-size:14px;color:var(--ink-soft)}
+.seg{display:flex;background:#EFE7D8;border-radius:999px;padding:4px;gap:4px}
+.seg button{flex:1;font:inherit;font-size:14px;font-weight:600;letter-spacing:.04em;border:0;border-radius:999px;min-height:42px;background:transparent;color:var(--ink-soft);cursor:pointer}
+.seg button[aria-pressed="true"]{background:#fff;color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.15)}
+.stack{display:flex;flex-direction:column;gap:14px}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
-    <div><h1>Christmas cards</h1><small>Card maker</small></div>
+    <div><h1 id="title">Christmas cards</h1><small>Card maker</small></div>
     <button class="linkbtn" id="signOut" type="button" hidden>Sign out</button>
   </header>
 
@@ -115,11 +119,17 @@ input[type=range]{width:100%;accent-color:var(--berry)}
 
   <!-- the card -->
   <section class="panel" id="cardPanel" hidden>
+    <div class="seg" id="occ" aria-label="Occasion">
+      <button type="button" data-occ="christmas" aria-pressed="true">🎄 Christmas</button>
+      <button type="button" data-occ="birthday" aria-pressed="false">🎂 Birthday</button>
+    </div>
     <h2>Your card</h2>
     <label id="pickWrap" hidden>Card
       <select id="pickCard"></select>
     </label>
 
+    <p class="help" id="bdayHelp" hidden>No photo needed: inside is a cake they blow the candles out on. Their name goes after “Happy Birthday” or “Penblwydd Hapus” on the card by itself.</p>
+    <div class="stack" id="photoBits">
     <div class="photo-box" id="photoBox"><span>Add your family photo. It fills the top of the card.</span></div>
     <div class="row">
       <span class="btn ghost file">Choose photo<input type="file" id="photoFile" accept="image/*"></span>
@@ -127,16 +137,12 @@ input[type=range]{width:100%;accent-color:var(--berry)}
     <label id="zoomWrap" hidden><span>Zoom</span><input type="range" id="zoom" min="100" max="300" value="100" step="1" aria-label="Zoom the photo"></label>
     <p class="help" id="cropHelp" hidden>Drag the photo to move it, pinch or use the slider to zoom. Keep faces clear of the holly in the corner.</p>
     <div class="warn" id="cropWarn" hidden>This part of the photo is quite small, so it may look soft on the card. Zoom out a little, or use the original photo rather than one saved from WhatsApp or Facebook.</div>
+    </div>
 
     <label>Greeting
       <input type="text" id="greeting" maxlength="60" value="Merry Christmas">
     </label>
-    <div class="chips" aria-label="Greeting ideas">
-      <button class="chip" type="button" data-greet="Merry Christmas">Merry Christmas</button>
-      <button class="chip" type="button" data-greet="Nadolig Llawen">Nadolig Llawen</button>
-      <button class="chip" type="button" data-greet="Season's Greetings">Season's Greetings</button>
-      <button class="chip" type="button" data-greet="Happy Christmas">Happy Christmas</button>
-    </div>
+    <div class="chips" id="chips" aria-label="Greeting ideas"></div>
     <label>Message
       <textarea id="msg" maxlength="140">Wishing you a magical Christmas and a happy, healthy new year</textarea>
     </label>
@@ -157,7 +163,7 @@ input[type=range]{width:100%;accent-color:var(--berry)}
   <!-- people -->
   <section class="panel" id="peoplePanel" hidden>
     <h2>Who's it for?</h2>
-    <p class="help">Add each person or household. Each gets their own link with their name on the envelope.</p>
+    <p class="help" id="peopleHelp">Add each person or household. Each gets their own link with their name on the envelope.</p>
     <form class="row" id="addForm">
       <input type="text" id="toName" maxlength="60" placeholder="e.g. Nan &amp; Grandad" aria-label="Name for the envelope" required>
       <button class="btn primary" type="submit" style="flex:0 0 auto">Add</button>
@@ -187,7 +193,21 @@ input[type=range]{width:100%;accent-color:var(--berry)}
 (() => {
   const DB_URL = "https://egducrlyqakscixtnltv.supabase.co";
   const DB_KEY = "sb_publishable_JiweLKy9DWgTKpfESb1ieQ_iFBN8hP5";
-  const CARD_URL = new URL("./", location.href).href;           // …/christmas/
+  // the maker makes Christmas and birthday cards; each occasion has its own card page next to this one
+  const OCC = {
+    christmas: { title: "Christmas cards", greet: "Merry Christmas", msg: "Wishing you a magical Christmas and a happy, healthy new year",
+      chips: ["Merry Christmas", "Nadolig Llawen", "Season's Greetings", "Happy Christmas"], signed: "e.g. James, Kelly & family",
+      toPh: "e.g. Nan & Grandad", help: "Add each person or household. Each gets their own link with their name on the envelope.",
+      wa: (p, from) => `🎄 ${p.to_name}, here's a Christmas card from ${from}. Tap to open it:\n` },
+    birthday: { title: "Birthday cards", greet: "Happy Birthday", msg: "Wishing you a brilliant birthday and a fantastic year ahead",
+      chips: ["Happy Birthday", "Penblwydd Hapus", "Have the best day", "Cheers to you"], signed: "e.g. James & Kelly",
+      toPh: "e.g. Tom", help: "Add the birthday person. They get their own link with their name on the envelope.",
+      wa: (p, from) => `🎂 Happy birthday ${p.to_name}! Here's a card from ${from}. Tap to open it, then blow out the candles:\n` }
+  };
+  let occ = (() => { const q = new URLSearchParams(location.search).get("occasion"); if (OCC[q]) return q;
+    try { const m = localStorage.getItem("cardMakerOcc"); if (OCC[m]) return m; } catch {} return "christmas"; })();
+  const cardUrl = () => new URL(`../${occ}/`, location.href).href;   // …/christmas/ or …/birthday/
+  const needsPhoto = () => occ === "christmas";
   const $ = id => document.getElementById(id);
   const say = (el, msg, err) => { $(el).textContent = msg || ""; $(el).classList.toggle("err", !!err); };
   if (!window.supabase) { document.body.innerHTML = '<p style="color:#F5ECDC;text-align:center;padding:40px 20px">Couldn\'t load. Check your internet connection and refresh.</p>'; return; }
@@ -202,7 +222,7 @@ input[type=range]{width:100%;accent-color:var(--berry)}
     const { data: isAdmin } = await sb.rpc("is_studio_admin");
     if (!isAdmin) { $("login").hidden = false; say("loginStatus", "That account isn't an admin on this site.", true); return; }
     $("login").hidden = true; $("signOut").hidden = false; $("cardPanel").hidden = false;
-    await loadCards();
+    await setOcc(occ);
   }
   $("loginForm").addEventListener("submit", async e => {
     e.preventDefault(); say("loginStatus", "Signing in…");
@@ -213,18 +233,35 @@ input[type=range]{width:100%;accent-color:var(--berry)}
   $("signOut").addEventListener("click", async () => { await sb.auth.signOut(); location.reload(); });
 
   // ---------- cards ----------
+  async function setOcc(o){
+    occ = o; try { localStorage.setItem("cardMakerOcc", o); } catch {}
+    const O = OCC[o];
+    document.querySelectorAll("#occ button").forEach(b => b.setAttribute("aria-pressed", b.dataset.occ === o));
+    $("title").textContent = O.title; document.title = O.title + " · Card Maker";
+    $("chips").innerHTML = O.chips.map(g => `<button class="chip" type="button" data-greet="${esc(g)}">${esc(g)}</button>`).join("");
+    $("photoBits").hidden = !needsPhoto(); $("bdayHelp").hidden = needsPhoto();
+    $("family").placeholder = O.signed; $("toName").placeholder = O.toPh; $("peopleHelp").textContent = O.help;
+    say("cardStatus", "");
+    await loadCards();
+  }
+  $("occ").addEventListener("click", e => { const b = e.target.closest("[data-occ]"); if (b && b.dataset.occ !== occ) setOcc(b.dataset.occ); });
+  $("chips").addEventListener("click", e => { const b = e.target.closest("[data-greet]"); if (b) $("greeting").value = b.dataset.greet; });
+
   async function loadCards(selectId){
-    const { data, error } = await sb.from("xmas_cards").select("*").order("created_at", { ascending: false });
+    const { data, error } = await sb.from("xmas_cards").select("*, xmas_recipients(to_name)").eq("occasion", occ).order("created_at", { ascending: false });
     if (error) return say("cardStatus", "Couldn't load your cards: " + error.message, true);
     cards = data || [];
     $("pickWrap").hidden = cards.length < 2;
-    $("pickCard").innerHTML = cards.map(c => `<option value="${c.id}">${esc(c.family || "Untitled")} · ${new Date(c.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</option>`).join("");
+    $("pickCard").innerHTML = cards.map(c => `<option value="${c.id}">${esc(cardLabel(c))} · ${new Date(c.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</option>`).join("");
     showCard(cards.find(c => c.id === selectId) || cards[0] || null);
   }
+  // birthday cards are usually one each, so name them after who they're for
+  const cardLabel = c => { const to = (c.xmas_recipients || []).map(r => r.to_name);
+    return occ === "birthday" && to.length ? "For " + to.slice(0, 2).join(", ") + (to.length > 2 ? "…" : "") : (c.family || "Untitled"); };
   function showCard(c){
     card = c; crop = null;
-    $("greeting").value = c ? c.greeting : "Merry Christmas";
-    $("msg").value = c ? c.msg : "Wishing you a magical Christmas and a happy, healthy new year";
+    $("greeting").value = c ? c.greeting : OCC[occ].greet;
+    $("msg").value = c ? c.msg : OCC[occ].msg;
     $("family").value = c ? c.family : "";
     $("reply").value = c && c.reply ? "0" + c.reply.replace(/^44/, "") : "";
     if (c) $("pickCard").value = c.id;
@@ -237,21 +274,27 @@ input[type=range]{width:100%;accent-color:var(--berry)}
     if (c) loadPeople();
   }
   $("pickCard").addEventListener("change", e => showCard(cards.find(c => c.id === e.target.value)));
-  $("newCard").addEventListener("click", () => { showCard(null); $("pickWrap").hidden = true; say("cardStatus", "New card: add a photo and wording, then Save card."); scrollTo({ top: 0, behavior: "smooth" }); });
-  document.querySelectorAll("[data-greet]").forEach(b => b.addEventListener("click", () => { $("greeting").value = b.dataset.greet; updatePreview(); }));
+  $("newCard").addEventListener("click", () => { showCard(null); $("pickWrap").hidden = true; say("cardStatus", needsPhoto() ? "New card: add a photo and wording, then Save card." : "New card: check the wording, then Save card."); scrollTo({ top: 0, behavior: "smooth" }); });
   ["greeting", "msg", "family"].forEach(id => $(id).addEventListener("input", updatePreview));
 
   function phone(v){ let d = (v || "").replace(/\D/g, ""); if (d.startsWith("0")) d = "44" + d.slice(1); return d; }
   function updatePreview(){ /* the preview is built when it opens */ }
   function previewUrl(){
+    if (!needsPhoto()) {
+      const q = new URLSearchParams({ to: "Their name", from: $("family").value || "You" });
+      const g = $("greeting").value.trim(); if (g && !/^(happy birthday|penblwydd hapus)$/i.test(g)) q.set("greeting", g);
+      if ($("msg").value.trim()) q.set("msg", $("msg").value.trim());
+      if (phone($("reply").value)) q.set("reply", phone($("reply").value));
+      return cardUrl() + "?" + q.toString();
+    }
     const q = new URLSearchParams({ to: "Your name here", family: $("family").value || "Your family", greeting: $("greeting").value || "Merry Christmas", msg: $("msg").value });
     if (phone($("reply").value)) q.set("reply", phone($("reply").value));
     if (crop) q.set("local", "1"); else if (card && card.photo_url) q.set("photo", card.photo_url);
-    return CARD_URL + "?" + q.toString();
+    return cardUrl() + "?" + q.toString();
   }
   let previewed = false;
   function openPreview(withSave){
-    if (!crop && !(card && card.photo_url)) { say("cardStatus", "Choose a photo first.", true); return; }
+    if (needsPhoto() && !crop && !(card && card.photo_url)) { say("cardStatus", "Choose a photo first.", true); return; }
     const fr = $("pvFrame");
     fr.onload = () => { if (crop) fr.contentWindow.postMessage({ type: "xmas-preview-photo", photo: $("photoBox").querySelector("canvas").toDataURL("image/jpeg", .86) }, location.origin); };
     fr.src = previewUrl();
@@ -334,18 +377,18 @@ input[type=range]{width:100%;accent-color:var(--berry)}
 
   // ---------- save ----------
   $("saveCard").addEventListener("click", () => {
-    if (crop && !previewed) { if (!$("family").value.trim()) { say("cardStatus", "Add who it's signed from, e.g. James, Kelly & family.", true); $("family").focus(); return; } return openPreview(true); }
+    if (crop && needsPhoto() && !previewed) { if (!$("family").value.trim()) { say("cardStatus", "Add who it's signed from, " + OCC[occ].signed + ".", true); $("family").focus(); return; } return openPreview(true); }
     save();
   });
   async function save(){
     const family = $("family").value.trim();
-    if (!family) { say("cardStatus", "Add who it's signed from, e.g. James, Kelly & family.", true); $("family").focus(); return; }
-    if (!crop && !(card && card.photo_url)) { say("cardStatus", "Choose a photo first.", true); return; }
+    if (!family) { say("cardStatus", "Add who it's signed from, " + OCC[occ].signed + ".", true); $("family").focus(); return; }
+    if (needsPhoto() && !crop && !(card && card.photo_url)) { say("cardStatus", "Choose a photo first.", true); return; }
     $("saveCard").disabled = true; say("cardStatus", "Saving…");
     try {
-      const row = { family, greeting: $("greeting").value.trim() || "Merry Christmas", msg: $("msg").value.trim(), reply: phone($("reply").value) };
-      if (!card) { const { data, error } = await sb.from("xmas_cards").insert(row).select().single(); if (error) throw error; card = data; }
-      if (crop) {
+      const row = { family, greeting: $("greeting").value.trim() || OCC[occ].greet, msg: $("msg").value.trim(), reply: phone($("reply").value) };
+      if (!card) { const { data, error } = await sb.from("xmas_cards").insert({ ...row, occasion: occ }).select().single(); if (error) throw error; card = data; }
+      if (crop && needsPhoto()) {
         say("cardStatus", "Uploading photo…");
         const blob = await new Promise(r => $("photoBox").querySelector("canvas").toBlob(r, "image/jpeg", .86));
         const path = `${card.id}/${Date.now()}.jpg`;
@@ -369,8 +412,8 @@ input[type=range]{width:100%;accent-color:var(--berry)}
     if (error) return say("cardStatus", "Couldn't load the list: " + error.message, true);
     people = data || []; renderPeople();
   }
-  const link = p => CARD_URL + "?c=" + p.code;
-  const waText = p => `🎄 ${p.to_name}, here's a Christmas card from ${card.family}. Tap to open it:\n${link(p)}`;
+  const link = p => cardUrl() + "?c=" + p.code;
+  const waText = p => OCC[occ].wa(p, card.family) + link(p);
   function renderPeople(){
     const opened = people.filter(p => p.opened_at).length, sent = people.filter(p => p.sent_at || p.opened_at).length;
     $("summary").textContent = people.length ? `${people.length} card${people.length > 1 ? "s" : ""} · ${sent} sent · ${opened} opened` : "";
