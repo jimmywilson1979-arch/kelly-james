@@ -139,6 +139,9 @@ input[type=range]{width:100%;accent-color:var(--berry)}
     <div class="warn" id="cropWarn" hidden>This part of the photo is quite small, so it may look soft on the card. Zoom out a little, or use the original photo rather than one saved from WhatsApp or Facebook.</div>
     </div>
 
+    <label id="bdayToWrap" hidden>Who's it for?
+      <input type="text" id="bdayTo" maxlength="60" placeholder="e.g. Tom" autocomplete="off">
+    </label>
     <label>Greeting
       <input type="text" id="greeting" maxlength="60" value="Merry Christmas">
     </label>
@@ -270,6 +273,8 @@ input[type=range]{width:100%;accent-color:var(--berry)}
     box.innerHTML = c && c.photo_url ? `<canvas width="804" height="708"></canvas>${SPRIG}` : `<span>Add your family photo. It fills the top of the card.</span>`;
     if (c && c.photo_url) { const img = new Image(); img.crossOrigin = "anonymous"; img.onload = () => box.querySelector("canvas").getContext("2d").drawImage(img, 0, 0, 804, 708); img.src = c.photo_url; }
     $("peoplePanel").hidden = !c;
+    $("bdayTo").value = "";
+    $("bdayToWrap").hidden = needsPhoto() || !!(c && (c.xmas_recipients || []).length);
     updatePreview();
     if (c) loadPeople();
   }
@@ -281,7 +286,7 @@ input[type=range]{width:100%;accent-color:var(--berry)}
   function updatePreview(){ /* the preview is built when it opens */ }
   function previewUrl(){
     if (!needsPhoto()) {
-      const q = new URLSearchParams({ to: "Their name", from: $("family").value || "You" });
+      const q = new URLSearchParams({ to: $("bdayTo").value.trim() || "Their name", from: $("family").value || "You" });
       const g = $("greeting").value.trim(); if (g && !/^(happy birthday|penblwydd hapus)$/i.test(g)) q.set("greeting", g);
       if ($("msg").value.trim()) q.set("msg", $("msg").value.trim());
       if (phone($("reply").value)) q.set("reply", phone($("reply").value));
@@ -399,8 +404,11 @@ input[type=range]{width:100%;accent-color:var(--berry)}
       const { data, error } = await sb.from("xmas_cards").update(row).eq("id", card.id).select().single();
       if (error) throw error;
       card = data; crop = null; setCropUI(false); $("photoFile").value = "";
-      say("cardStatus", "Saved. Now add who it's for.");
+      const who = !needsPhoto() && !$("bdayToWrap").hidden ? $("bdayTo").value.trim() : "";
+      if (who) { const { error: e2 } = await sb.from("xmas_recipients").insert({ card_id: card.id, to_name: who }); if (e2) throw e2; }
       await loadCards(card.id);
+      say("cardStatus", who ? `Saved. ${who}'s card is ready: tap WhatsApp below to send it.` : "Saved. Now add who it's for.");
+      if (who) $("peoplePanel").scrollIntoView({ behavior: "smooth", block: "start" });
     } catch (err) { say("cardStatus", "Couldn't save: " + (err.message || err), true); }
     $("saveCard").disabled = false;
   }
@@ -411,6 +419,7 @@ input[type=range]{width:100%;accent-color:var(--berry)}
     const { data, error } = await sb.from("xmas_recipients").select("*").eq("card_id", card.id).order("created_at");
     if (error) return say("cardStatus", "Couldn't load the list: " + error.message, true);
     people = data || []; renderPeople();
+    if (!needsPhoto() && people.length) $("bdayToWrap").hidden = true;
   }
   const link = p => cardUrl() + "?c=" + p.code;
   const waText = p => OCC[occ].wa(p, card.family) + link(p);
